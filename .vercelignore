@@ -1,0 +1,15 @@
+.env*
+!.env.example
+.claude/
+.next/
+node_modules/
+.vercel/
+docs/
+old-doc/
+tests/
+test-results/
+playwright-report/
+coverage/
+*.md
+*.tsbuildinfo
+playwright.config.ts
