@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { ACHIEVEMENTS, act, initialGame, CROPS, CROP_IDS, cropState, cropProgress, parseSave, serializeSave, levelForXp, dailyQuests, FARM_PLOTS, BUILDING_UPGRADES, type GameData } from "../src/game/farming";
 import { farmWalkable, moveFarmPlayer, nearbyFarmObject } from "../src/game/navigation";
+import { FARM_LAYOUT } from "../src/game/farm-layout";
 
 const start = 100000;
 function planted(crop: typeof CROP_IDS[number] = "carrot") {
@@ -10,17 +11,25 @@ function planted(crop: typeof CROP_IDS[number] = "carrot") {
 }
 describe("farm navigation", () => {
   it("normalizes movement, blocks buildings, and stays on island", () => {
-    const straight = moveFarmPlayer({ x: 0, z: 0 }, { x: 1, z: 0 }, 0.04);
-    const diagonal = moveFarmPlayer({ x: 0, z: 0 }, { x: 1, z: 1 }, 0.04);
-    expect(Math.hypot(diagonal.x, diagonal.z)).toBeCloseTo(straight.x);
+    const straight = moveFarmPlayer({ x: 0, z: -2 }, { x: 1, z: 0 }, 0.04);
+    const diagonal = moveFarmPlayer({ x: 0, z: -2 }, { x: 1, z: 1 }, 0.04);
+    expect(Math.hypot(diagonal.x, diagonal.z + 2)).toBeCloseTo(straight.x);
     expect(farmWalkable({ x: -3.8, z: -3.5 })).toBe(false);
     expect(farmWalkable({ x: 50, z: 0 })).toBe(false);
-    expect(moveFarmPlayer({ x: 0, z: 0 }, { x: 1, z: 0 }, 100).x).toBeCloseTo(0.15);
+    expect(moveFarmPlayer({ x: 0, z: -2 }, { x: 1, z: 0 }, 100).x).toBeCloseTo(0.15);
   });
   it("finds nearest interactive farm object", () => {
     expect(nearbyFarmObject({ x: -2, z: 1 })).toBe("plot-1");
     expect(nearbyFarmObject({ x: 3, z: -4 })).toBe("storage");
     expect(nearbyFarmObject({ x: 8, z: 0 })).toBeNull();
+  });
+  it("blocks farm footprints while keeping gate and plot approaches open", () => {
+    expect(farmWalkable({ x: -2, z: 1 })).toBe(false);
+    expect(farmWalkable(FARM_LAYOUT.greenhouse)).toBe(false);
+    expect(farmWalkable({ x: FARM_LAYOUT.fence.westX, z: 3 })).toBe(false);
+    expect(farmWalkable({ x: FARM_LAYOUT.fence.gateX, z: FARM_LAYOUT.fence.southZ })).toBe(true);
+    expect(farmWalkable({ x: -2, z: 6 })).toBe(true);
+    expect(["plot-1", "plot-3"]).toContain(nearbyFarmObject({ x: -2, z: 2.5 }));
   });
 });
 

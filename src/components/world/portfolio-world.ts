@@ -1,6 +1,32 @@
 export const WORLD_SCALE = 3;
 export const ISLAND_RADIUS = 10.8 * WORLD_SCALE;
 
+export const ISLAND_OUTLINE = [
+  [0, 34], [11, 32], [19, 26], [23, 17], [20, 8], [24, -2],
+  [21, -13], [15, -20], [18, -29], [15, -39], [9, -49], [3, -58],
+  [-5, -57], [-12, -51], [-17, -42], [-15, -32], [-21, -23], [-24, -13],
+  [-20, -3], [-24, 8], [-21, 18], [-14, 27], [-7, 32],
+] as const;
+
+export const ISLAND_SPINE = [
+  [0, 29], [-4, 20], [5, 11], [-5, 2], [7, -8], [10, -17],
+  [-5, -25], [-8, -34], [7, -42], [2, -53],
+] as const;
+
+export function insideIsland(point: { x: number; z: number }, margin = 0) {
+  let inside = false;
+  let edgeDistance = Infinity;
+  for (let i = 0, j = ISLAND_OUTLINE.length - 1; i < ISLAND_OUTLINE.length; j = i++) {
+    const [xi, zi] = ISLAND_OUTLINE[i];
+    const [xj, zj] = ISLAND_OUTLINE[j];
+    if ((zi > point.z) !== (zj > point.z) && point.x < (xj - xi) * (point.z - zi) / (zj - zi) + xi) inside = !inside;
+    const dx = xj - xi, dz = zj - zi;
+    const t = Math.max(0, Math.min(1, ((point.x - xi) * dx + (point.z - zi) * dz) / (dx * dx + dz * dz)));
+    edgeDistance = Math.min(edgeDistance, Math.hypot(point.x - xi - t * dx, point.z - zi - t * dz));
+  }
+  return inside && edgeDistance >= margin;
+}
+
 const destinations = [
   { id: "about", label: "About", building: "Main house", x: -4, z: -4, width: 3, depth: 3, active: true },
   { id: "skills", label: "Skills", building: "Workshop", x: 3, z: -4, width: 3, depth: 3, active: true },

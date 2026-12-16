@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { APPROACHES, move, nearby, walkable } from "../src/lib/navigation";
-import { DESTINATIONS, ISLAND_RADIUS, WORLD_SCALE } from "../src/components/world/portfolio-world";
+import { DESTINATIONS, insideIsland, ISLAND_OUTLINE, WORLD_SCALE } from "../src/components/world/portfolio-world";
+import { REGION_CONNECTIONS, WORLD_REGIONS, regionAt, regionWalkable } from "../src/game/world-regions";
 
 describe("navigation", () => {
-  it("expands land area ninefold without scaling buildings", () => {
+  it("uses an organic north-south coastline without scaling buildings", () => {
     expect(WORLD_SCALE ** 2).toBe(9);
-    expect(ISLAND_RADIUS).toBeCloseTo(32.4);
-    expect(walkable({ x: 0, z: 25 })).toBe(true);
+    expect(ISLAND_OUTLINE.length).toBeGreaterThan(12);
+    expect(insideIsland({ x: 0, z: 25 }, 0.3)).toBe(true);
+    expect(insideIsland({ x: 0, z: -53 }, 0.3)).toBe(true);
+    expect(insideIsland({ x: 24, z: 30 })).toBe(false);
     expect(DESTINATIONS.find(d => d.id === "about")?.width).toBe(3);
   });
   it("normalizes diagonals and caps large delta", () => {
@@ -27,8 +30,8 @@ describe("navigation", () => {
     p = { x: 0, z: 0 };
     for (let i = 0; i < 300; i++) p = move(p, { x: 0, z: 1 }, 0.05);
     expect(walkable(p)).toBe(true);
-    expect(p.z).toBeLessThan(ISLAND_RADIUS);
-    expect(walkable({ x: ISLAND_RADIUS, z: ISLAND_RADIUS })).toBe(false);
+    expect(p.z).toBeLessThan(34);
+    expect(walkable({ x: 30, z: 30 })).toBe(false);
   });
   it("all active approaches walkable and resolve correct IDs", () => {
     for (const d of DESTINATIONS.filter(d => d.active)) {
@@ -37,5 +40,22 @@ describe("navigation", () => {
     }
     expect(nearby({ x: 0, z: -9 })).toBeNull();
     expect(nearby(APPROACHES.achievements)).not.toBe("achievements");
+  });
+  it("defines one unlocked garden and four visible locked regions", () => {
+    expect(WORLD_REGIONS).toHaveLength(5);
+    expect(new Set(WORLD_REGIONS.map(region => region.id)).size).toBe(5);
+    expect(WORLD_REGIONS.filter(region => region.unlocked).map(region => region.id)).toEqual(["vegetable-garden"]);
+    for (const region of WORLD_REGIONS) expect(regionAt(region)?.id).toBe(region.id);
+    for (const region of WORLD_REGIONS.filter(region => !region.unlocked)) expect(regionWalkable(region)).toBe(false);
+  });
+  it("models a sequential south-to-north locked route", () => {
+    expect(REGION_CONNECTIONS).toHaveLength(4);
+    expect(REGION_CONNECTIONS.every(connection => !connection.traversable)).toBe(true);
+    expect(REGION_CONNECTIONS.map(connection => [connection.from, connection.to])).toEqual([
+      ["vegetable-garden", "fruit-orchard"],
+      ["fruit-orchard", "animal-ranch"],
+      ["animal-ranch", "forest-fishing"],
+      ["forest-fishing", "village-harbor"],
+    ]);
   });
 });

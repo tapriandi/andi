@@ -1,18 +1,25 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useRef, type MutableRefObject } from "react";
+import { Suspense, useEffect, useRef, type MutableRefObject } from "react";
 import { Group, Vector3 } from "three";
 import { FARM_PLOTS } from "../../game/farming";
 import { nearbyFarmObject, moveFarmPlayer, type FarmObjectId, type FarmPoint } from "../../game/navigation";
 import { useGame } from "../../store/game";
+import FarmerModel from "./FarmerModel";
 
-export type FarmNavigationInput = { keys: Set<string>; paused: boolean };
-export default function FarmAvatar({ input, onNearby }: { input: MutableRefObject<FarmNavigationInput>; onNearby: (id: FarmObjectId | null) => void }) {
+export type Locomotion = "idle" | "walk" | "run";
+export type FarmNavigationInput = { keys: Set<string>; paused: boolean; sprint: boolean; locomotion: Locomotion };
+export default function FarmAvatar({ input, onNearby, position }: { input: MutableRefObject<FarmNavigationInput>; onNearby: (id: FarmObjectId | null) => void; position: MutableRefObject<Vector3> }) {
   const invalidate = useThree(state => state.invalidate);
   const avatar = useRef<Group>(null);
   const last = useRef<FarmObjectId | null>(null);
   const forward = useRef(new Vector3());
+  const locomotion = useRef<Locomotion>("idle");
+  const action = useRef(0);
+  const effect = useGame(state => state.effect);
+  const velocity = useRef(0);
+  const targetAngle = useRef(0);
   const unlockedZones = useGame(state => state.data.progression.unlockedZones);
   const setPosition = (position: FarmPoint) => {
     const model = avatar.current;
@@ -23,6 +30,8 @@ export default function FarmAvatar({ input, onNearby }: { input: MutableRefObjec
     onNearby(nearby);
     invalidate();
   };
+  useEffect(() => { position.current.set(-0.5, 0.2, 8); }, [position]);
+  useEffect(() => { if (effect && ["plant", "water", "harvest"].includes(effect.kind)) action.current = effect.id; }, [effect]);
   useEffect(() => {
     const wake = () => invalidate();
     window.addEventListener("keydown", wake);
@@ -44,25 +53,38 @@ export default function FarmAvatar({ input, onNearby }: { input: MutableRefObjec
   }, [invalidate, input, onNearby, unlockedZones]);
   useFrame(({ camera, invalidate }, delta) => {
     const model = avatar.current;
-    if (!model || input.current.paused || document.hidden) return;
+    if (!model) return;
+    const blocked = input.current.paused || document.hidden;
     const keys = input.current.keys;
-    const horizontal = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
-    const vertical = Number(keys.has("w") || keys.has("arrowup")) - Number(keys.has("s") || keys.has("arrowdown"));
-    if (!horizontal && !vertical) return;
+    const horizontal = blocked ? 0 : Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
+    const vertical = blocked ? 0 : Number(keys.has("w") || keys.has("arrowup")) - Number(keys.has("s") || keys.has("arrowdown"));
+    const moving = !!horizontal || !!vertical;
+    const targetSpeed = moving ? input.current.sprint ? 5.2 : 3 : 0;
+    velocity.current += (targetSpeed - velocity.current) * (1 - Math.exp(-delta * (moving ? 9 : 12)));
+    const state: Locomotion = velocity.current > 4 ? "run" : velocity.current > 0.15 ? "walk" : "idle";
+    locomotion.current = state;
+    input.current.locomotion = state;
+    if (!moving && velocity.current < 0.02) { velocity.current = 0; return; }
     camera.getWorldDirection(forward.current);
     const facing = forward.current.setY(0).normalize();
     const direction = { x: facing.x * vertical - facing.z * horizontal, z: facing.z * vertical + facing.x * horizontal };
-    const next = moveFarmPlayer({ x: model.position.x, z: model.position.z }, direction, delta, unlockedZones);
-    model.position.set(next.x, 0.2, next.z);
-    model.rotation.y = Math.atan2(direction.x, direction.z);
-    const nearby = nearbyFarmObject(next, unlockedZones);
-    if (nearby !== last.current) { last.current = nearby; onNearby(nearby); }
+    if (moving) {
+      const length = Math.hypot(direction.x, direction.z);
+      direction.x /= length; direction.z /= length;
+      targetAngle.current = Math.atan2(direction.x, direction.z);
+      const turn = Math.atan2(Math.sin(targetAngle.current - model.rotation.y), Math.cos(targetAngle.current - model.rotation.y));
+      model.rotation.y += turn * (1 - Math.exp(-delta * 12));
+      const next = moveFarmPlayer({ x: model.position.x, z: model.position.z }, direction, delta * velocity.current / 3, unlockedZones);
+      model.position.set(next.x, 0.2, next.z);
+      position.current.copy(model.position);
+      const nearby = nearbyFarmObject(next, unlockedZones);
+      if (nearby !== last.current) { last.current = nearby; onNearby(nearby); }
+    }
     invalidate();
   });
-  return <group ref={avatar} position={[0, 0.2, 3.5]}>
-    <mesh position={[0, 0.42, 0]} castShadow><capsuleGeometry args={[0.2, 0.35, 3, 6]} /><meshStandardMaterial color="#b16b48" flatShading /></mesh>
-    <mesh position={[0, 0.9, 0]} castShadow><sphereGeometry args={[0.21, 8, 6]} /><meshStandardMaterial color="#ecd0a1" flatShading /></mesh>
-    <mesh position={[0, 1.03, 0]} castShadow><cylinderGeometry args={[0.25, 0.25, 0.12, 8]} /><meshStandardMaterial color="#405d52" /></mesh>
-    {[-0.12, 0.12].map(x => <mesh key={x} position={[x, 0.12, 0.04]} castShadow><boxGeometry args={[0.15, 0.24, 0.24]} /><meshStandardMaterial color="#405d52" /></mesh>)}
+  return <group ref={avatar} position={[-0.5, 0.2, 8]}>
+    <Suspense fallback={<mesh position={[0, 0.88, 0]} castShadow><capsuleGeometry args={[0.28, 1.15, 4, 8]} /><meshStandardMaterial color="#b16b48" /></mesh>}>
+      <FarmerModel locomotion={locomotion} action={action} />
+    </Suspense>
   </group>;
 }

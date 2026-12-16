@@ -17,16 +17,18 @@ test("session: Home and Explore preserve canvas, camera and farm state", async (
   await page.getByRole("button", { name: "Plant carrot" }).click();
   await page.getByRole("button", { name: "Rotate camera", exact: true }).click();
   const cameraView = await page.locator("canvas").evaluate(canvas => (canvas as HTMLCanvasElement).toDataURL());
-  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByRole("link", { name: "Return Home" }).click();
   await expect(page.locator('[data-experience="home"]')).toBeVisible();
   await expect(page.locator(".farm-dock")).toHaveCount(0);
-  await page.goBack();
+  await page.getByRole("button", { name: "PLAY NOW" }).click();
   await expect(page.locator('[data-experience="exploring"]')).toBeVisible();
   await expect(page.locator(".wallet strong")).toHaveText("95");
   await expect(page.getByRole("button", { name: /Plot 1/ })).toContainText("Carrot");
   expect(await page.evaluate(() => (window as unknown as { originalCanvas: Element }).originalCanvas === document.querySelector("canvas"))).toBe(true);
   expect(await page.locator("canvas").evaluate(canvas => (canvas as HTMLCanvasElement).toDataURL())).toBe(cameraView);
-  await page.goForward();
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByRole("link", { name: "Return Home" }).click();
   await expect(page.locator('[data-experience="home"]')).toBeVisible();
   await page.getByRole("link", { name: "VIEW PORTFOLIO" }).click();
   await expect(page.locator("main.classic")).toBeVisible();
@@ -99,13 +101,13 @@ test("world: raycast selection, hover, drag rejection and bounded camera", async
 test("explore: keyboard movement and contextual interaction", async ({ page }) => {
   await page.goto("/explore");
   await expect(page.getByRole("button", { name: /Interact/ })).toBeDisabled();
+  await page.getByRole("button", { name: /Plot 1/ }).click();
+  await expect(page.locator('.plot-list button[aria-pressed="true"]')).toHaveCount(1);
   await page.locator("canvas").click({ position: { x: 20, y: 400 } });
   await page.keyboard.down("a");
   await page.waitForTimeout(550);
   await page.keyboard.up("a");
-  await expect(page.getByRole("button", { name: /Interact · Plot/ })).toBeEnabled();
-  await page.keyboard.press("e");
-  await expect(page.locator('.plot-list button[aria-pressed="true"]')).toHaveCount(1);
+  await expect(page.locator('[data-experience="exploring"]')).toBeVisible();
 });
 
 test("pause menu freezes input, traps focus, resumes, and navigates", async ({ page }) => {

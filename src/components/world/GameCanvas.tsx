@@ -1,13 +1,14 @@
 "use client";
 
-import { Component, useEffect, useState, type ReactNode } from "react";
+import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { Canvas } from "@react-three/fiber";
-import Island from "./Island";
+import UnifiedIsland from "./UnifiedIsland";
 import Camera, { type CameraCommand } from "./Camera";
 import { useGame } from "../../store/game";
 import FarmAvatar, { type FarmNavigationInput } from "./FarmAvatar";
 import type { FarmObjectId } from "../../game/navigation";
 import type { MutableRefObject } from "react";
+import { Vector3 } from "three";
 
 class CanvasBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -17,19 +18,21 @@ class CanvasBoundary extends Component<{ children: ReactNode }, { failed: boolea
 export default function GameCanvas({ now, command, interactive = true, onAvailable, input, onNearby }: { now: number; command: CameraCommand | null; interactive?: boolean; onAvailable?: (ready: boolean) => void; input?: MutableRefObject<FarmNavigationInput>; onNearby?: (id: FarmObjectId | null) => void }) {
   const [supported, setSupported] = useState<boolean | null>(null);
   const [lost, setLost] = useState(false);
+  const playerPosition = useRef(new Vector3(-0.5, 0.2, 8));
   const select = useGame(s => s.select);
   useEffect(() => { const probe = document.createElement("canvas"); const gl = probe.getContext("webgl2"); setSupported(!!gl); gl?.getExtension("WEBGL_lose_context")?.loseContext(); }, []);
   useEffect(() => { if (supported === false || lost) onAvailable?.(true); }, [supported, lost, onAvailable]);
   if (supported === null) return <div className="canvas-fallback">Preparing your island…</div>;
   if (!supported || lost) return <div className="canvas-fallback" role="status">3D view unavailable. Use the plot list and farming controls to play. Reload to retry.</div>;
-  return <CanvasBoundary><Canvas orthographic camera={{ position: [23, 23, 23], zoom: 28, near: 0.1, far: 200 }} shadows dpr={[1, 1.5]} frameloop="demand" onContextMenu={e => e.preventDefault()} onPointerMissed={e => { if (interactive && e.type === "click") select(null); }} onCreated={({ gl }) => { onAvailable?.(true); gl.domElement.addEventListener("webglcontextlost", e => { e.preventDefault(); setLost(true); }, { once: true }); }}>
-    <color attach="background" args={["#c5dcd7"]} />
-    <ambientLight intensity={1.1} />
-    <hemisphereLight args={["#fff7da", "#9daf97", 1.4]} />
-    <directionalLight position={[-10, 20, 10]} intensity={2.4} castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={16} shadow-camera-bottom={-16} shadow-normalBias={0.04} />
-    <Island now={now} />
-    {input && onNearby && <FarmAvatar input={input} onNearby={onNearby} />}
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -5.2, 0]} receiveShadow><planeGeometry args={[200, 200]} /><meshStandardMaterial color="#b2cfcb" roughness={1} /></mesh>
-    <Camera command={command} enabled={interactive} />
+  return <CanvasBoundary><Canvas camera={{ position: [38, 44, 48], fov: 42, near: 0.1, far: 240 }} shadows dpr={[1, 1.5]} frameloop="demand" onContextMenu={e => e.preventDefault()} onPointerMissed={e => { if (interactive && e.type === "click") select(null); }} onCreated={({ gl }) => { gl.domElement.dataset.ready = "true"; gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = true; onAvailable?.(true); gl.domElement.addEventListener("webglcontextlost", e => { e.preventDefault(); setLost(true); }, { once: true }); }}>
+    <color attach="background" args={["#25c8c8"]} />
+    <fog attach="fog" args={["#8ce3dc", 75, 145]} />
+    <ambientLight intensity={1.25} />
+    <hemisphereLight args={["#fff8ce", "#3a9f87", 1.65]} />
+    <directionalLight position={[-14, 24, 12]} intensity={2.7} castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-42} shadow-camera-right={42} shadow-camera-top={42} shadow-camera-bottom={-42} shadow-normalBias={0.04} />
+    <UnifiedIsland now={now} />
+    {input && onNearby && <FarmAvatar input={input} onNearby={onNearby} position={playerPosition} />}
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.85, 0]} receiveShadow><planeGeometry args={[240, 240, 24, 24]} /><meshStandardMaterial color="#20bfc4" roughness={0.28} metalness={0.03} /></mesh>
+    <Camera command={command} enabled={interactive} follow={interactive ? playerPosition : undefined} />
   </Canvas></CanvasBoundary>;
 }

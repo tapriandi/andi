@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start --port 3002",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/foundation.test.mjs && vitest run tests/farming.test.ts tests/navigation.test.ts tests/content.test.ts",
+    "test": "node --test tests/foundation.test.mjs && vitest run tests/farming.test.ts tests/navigation.test.ts tests/content.test.ts tests/character.test.ts",
     "test:browser": "playwright test"
   },
   "dependencies": {

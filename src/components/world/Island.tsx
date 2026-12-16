@@ -45,7 +45,10 @@ export function FarmPlot({ plot, now }: { plot: Plot; now: number }) {
   const progress = cropProgress(plot, now);
   const previous = useRef(plot.crop);
   const burst = useRef<Group>(null);
+  const actionEffect = useRef<Group>(null);
   const animation = useRef(0);
+  const effect = useGame(s => s.effect);
+  const selected = useGame(s => s.selected);
   const reducedMotion = useRef(false);
   const invalidate = useThree(s => s.invalidate);
   useEffect(() => {
@@ -59,21 +62,33 @@ export function FarmPlot({ plot, now }: { plot: Plot; now: number }) {
     if (previous.current && !plot.crop) { animation.current = 1; invalidate(); }
     previous.current = plot.crop;
   }, [plot.crop, invalidate]);
+  useEffect(() => {
+    if (selected === plot.id && effect && ["plant", "water", "harvest"].includes(effect.kind)) { animation.current = 1; invalidate(); }
+  }, [effect, invalidate, plot.id, selected]);
   useFrame((_, delta) => {
     if (burst.current) {
       animation.current = Math.max(0, animation.current - delta * 1.3);
       burst.current.visible = animation.current > 0 && !reducedMotion.current;
       burst.current.position.y = 0.5 + (1 - animation.current) * 2;
       burst.current.scale.setScalar(0.3 + animation.current);
+      if (actionEffect.current) {
+        actionEffect.current.visible = burst.current.visible;
+        actionEffect.current.rotation.y += delta * 2;
+        actionEffect.current.scale.setScalar(0.5 + (1 - animation.current));
+      }
       if (burst.current.visible) invalidate();
     }
   });
   return <Selectable id={plot.id} position={[plot.x, 0.1, plot.z]} radius={1.55}>
-    <Box position={[0, 0.06, 0]} size={[2.45, 0.16, 2.45]} color={plot.watered ? "#634731" : "#876040"} />
-    {[-0.8, -0.4, 0, 0.4, 0.8].map(z => <Box key={z} position={[0, 0.16, z]} size={[2.15, 0.1, 0.13]} color={plot.watered ? "#4e3b2b" : "#6f4c32"} />)}
-    <Plants plot={plot} progress={progress} />
+    <Box position={[0, 0.12, 0]} size={[2.6, 0.24, 2.6]} color="#704c31" />
+    <Box position={[0, 0.25, 0]} size={[2.28, 0.16, 2.28]} color={plot.watered ? "#523a29" : "#785036"} />
+    {[-1.2, 1.2].map(x => <Box key={`edge-x-${x}`} position={[x, 0.33, 0]} size={[0.16, 0.3, 2.75]} color="#9a653c" />)}
+    {[-1.2, 1.2].map(z => <Box key={`edge-z-${z}`} position={[0, 0.33, z]} size={[2.55, 0.3, 0.16]} color="#9a653c" />)}
+    {[-0.75, -0.25, 0.25, 0.75].map(z => <Box key={z} position={[0, 0.37, z]} size={[2.05, 0.08, 0.12]} color={plot.watered ? "#402f24" : "#5d3e2b"} />)}
+    <group position={[0, 0.2, 0]}><Plants plot={plot} progress={progress} /></group>
     {cropState(plot, now) === "mature" && <mesh position={[0, 1.6, 0]} rotation={[0, Math.PI / 4, 0]}><octahedronGeometry args={[0.16]} /><meshStandardMaterial color="#f8dc74" emissive="#9f7323" emissiveIntensity={0.4} /></mesh>}
-    <group ref={burst} visible={false}>{[0, 1, 2, 3, 4].map(i => <mesh key={i} position={[Math.cos(i * 1.26) * 0.6, Math.sin(i) * 0.3, Math.sin(i * 1.26) * 0.6]}><octahedronGeometry args={[0.14]} /><meshBasicMaterial color="#ffe496" /></mesh>)}</group>
+    <group ref={burst} visible={false}>{[0, 1, 2, 3, 4].map(i => <mesh key={i} position={[Math.cos(i * 1.26) * 0.6, Math.sin(i) * 0.3, Math.sin(i * 1.26) * 0.6]}><octahedronGeometry args={[0.14]} /><meshBasicMaterial color={effect?.kind === "water" ? "#8ed7e8" : effect?.kind === "plant" ? "#a8d477" : "#ffe496"} /></mesh>)}</group>
+    <group ref={actionEffect} visible={false} position={[0, 0.45, 0]}>{[0, 1, 2, 3, 4, 5].map(i => <mesh key={i} position={[Math.cos(i * Math.PI / 3) * 0.9, 0, Math.sin(i * Math.PI / 3) * 0.9]}><sphereGeometry args={[0.07, 5, 4]} /><meshBasicMaterial color={effect?.kind === "water" ? "#73c8df" : "#f6d36f"} /></mesh>)}</group>
   </Selectable>;
 }
 export default function Island({ now }: { now: number }) {

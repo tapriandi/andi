@@ -1,9 +1,9 @@
 # ANDI — Interactive 3D Portfolio
 
 ## Authority and scope
-`master-update.md` is current product brief. User explicitly resumed farming milestones from `old-doc/phase-*.md`; approved farming Phase 4 and Phase 5 now extend existing farming systems without backend or multiplayer. Portfolio docs remain valid for `/classic` and portfolio routes.
+`prompt_assets/new concept/farms new.md` is current product brief. It supersedes older implementation sequencing while preserving working farming systems, saves, and portfolio content. `prompt/master-update-2.md`, `master-update-1.md`, `master-update.md` and `old-doc/phase-*.md` are historical references unless user explicitly returns to them.
 
-Current milestone: Farming Phase 5 save/load implementation after user approval. `/` opens shared Farm Island world, `/explore` runs farming gameplay, and `/classic` serves portfolio without JavaScript or WebGL. Do not build farming Phase 6 without separate approval.
+Current milestone: new-concept Phase 1 connected-world foundation. Phase 0 audit: `docs/NEW_CONCEPT_PHASE_0_AUDIT.md`. Only Vegetable Garden receives production-level detail; Fruit Orchard, Animal Ranch, Forest & Fishing, and Village & Harbor remain visible locked blockouts. Camera collision, true tool visuals and soil-preparation state remain incomplete.
 
 ## Read first
 Read `AGENTS.md`, `docs/TECHNICAL_ARCHITECTURE.md`, `docs/PORTFOLIO_DESIGN.md`, `docs/WORLD_DESIGN.md`, `docs/CONTENT_SCHEMA.md` and approved roadmap phase. Follow installed Next.js documentation before related code changes.

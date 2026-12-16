@@ -1,4 +1,4 @@
-import { DESTINATIONS, ISLAND_RADIUS, PORTFOLIO_TREES } from "../components/world/portfolio-world";
+import { DESTINATIONS, insideIsland, PORTFOLIO_TREES } from "../components/world/portfolio-world";
 
 export type Point = { x: number; z: number };
 export type DestinationId = typeof DESTINATIONS[number]["id"];
@@ -10,11 +10,7 @@ export const APPROACHES = Object.fromEntries(DESTINATIONS.map(d => [d.id,
 const RADIUS = 0.3;
 export function walkable(p: Point): boolean {
   if (!Number.isFinite(p.x) || !Number.isFinite(p.z)) return false;
-  // Regular cylinder top polygon: normals sit halfway between consecutive vertices.
-  for (let i = 0; i < 11; i++) {
-    const a = (i + 0.5) * Math.PI * 2 / 11;
-    if (p.x * Math.sin(a) + p.z * Math.cos(a) > ISLAND_RADIUS * Math.cos(Math.PI / 11) - RADIUS) return false;
-  }
+  if (!insideIsland(p, RADIUS)) return false;
   if (DESTINATIONS.some(d => Math.abs(p.x - d.x) < d.width / 2 + RADIUS && Math.abs(p.z - d.z) < d.depth / 2 + RADIUS)) return false;
   return !PORTFOLIO_TREES.some(([x, z, s]) => Math.hypot(p.x - x, p.z - z) < RADIUS + 0.2 * s);
 }
