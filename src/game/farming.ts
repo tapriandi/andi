@@ -6,6 +6,7 @@ export const CROPS = {
   tomato: { name: "Tomato", growthSeconds: 60, seedCost: 12, sellPrice: 28, color: "#d9644b" },
   corn: { name: "Corn", growthSeconds: 90, seedCost: 18, sellPrice: 42, color: "#edcf65" },
   pumpkin: { name: "Pumpkin", growthSeconds: 120, seedCost: 25, sellPrice: 60, color: "#d9803b" },
+  strawberry: { name: "Strawberry", growthSeconds: 50, seedCost: 10, sellPrice: 22, color: "#d94745" },
 } as const;
 export type CropId = keyof typeof CROPS;
 export const CROP_IDS = Object.keys(CROPS) as CropId[];
@@ -72,7 +73,7 @@ export type Plot = { id: string; x: number; z: number; zone: ZoneId; crop: CropI
 export type DailyQuestState = { date: string; progress: Record<QuestType, number>; claimed: QuestId[] };
 export type Progression = { xp: number; level: number; unlockedZones: ZoneId[]; buildingLevels: Record<BuildingId, number>; quests: DailyQuestState; achievements: AchievementId[] };
 export type GameData = { coins: number; seeds: Record<CropId, number>; harvest: Record<CropId, number>; plots: Plot[]; progression: Progression };
-const emptyItems = () => ({ carrot: 0, wheat: 0, tomato: 0, corn: 0, pumpkin: 0 });
+const emptyItems = (): Record<CropId, number> => ({ carrot: 0, wheat: 0, tomato: 0, corn: 0, pumpkin: 0, strawberry: 0 });
 const emptyQuestProgress = (): Record<QuestType, number> => ({ plant: 0, harvest: 0, sell: 0 });
 export function initialProgression(): Progression {
   return { xp: 0, level: 1, unlockedZones: ["homestead"], buildingLevels: { farmhouse: 1, storage: 1 }, quests: { date: "", progress: emptyQuestProgress(), claimed: [] }, achievements: [] };
@@ -219,7 +220,8 @@ export function act(data: GameData, action: Action, now: number): Result {
 }
 
 const count = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
-const items = z.object({ carrot: count, wheat: count, tomato: count, corn: count, pumpkin: count }).strict();
+// strawberry defaults to 0 so legacy v1 saves (written before Strawberry existed) still parse; wheat stays required.
+const items = z.object({ carrot: count, wheat: count, tomato: count, corn: count, pumpkin: count, strawberry: count.default(0) }).strict();
 const zoneId = z.enum(["homestead", "meadow", "orchard", "workshop"]);
 const questType = z.enum(["plant", "harvest", "sell"]);
 const questId = z.enum(["plant-3", "harvest-2", "sell-2"]);
@@ -232,7 +234,7 @@ const progressionSchema = z.object({
   quests: z.object({ date: z.string(), progress: z.object({ plant: count, harvest: count, sell: count }).strict(), claimed: z.array(questId) }).strict(),
   achievements: z.array(achievementId),
 }).strict().refine(value => value.unlockedZones.includes("homestead") && new Set(value.unlockedZones).size === value.unlockedZones.length, "Invalid unlocked zones.").refine(value => value.achievements.length === new Set(value.achievements).size, "Duplicate achievements.");
-const plotSchema = z.object({ id: z.string(), x: z.number(), z: z.number(), zone: zoneId.optional(), crop: z.enum(["carrot", "wheat", "tomato", "corn", "pumpkin"]).nullable(), plantedAt: z.number().finite().min(0).max(8640000000000000).nullable(), watered: z.boolean() }).strict().refine(p => p.crop === null ? p.plantedAt === null && !p.watered : p.plantedAt !== null, "Inconsistent crop state");
+const plotSchema = z.object({ id: z.string(), x: z.number(), z: z.number(), zone: zoneId.optional(), crop: z.enum(["carrot", "wheat", "tomato", "corn", "pumpkin", "strawberry"]).nullable(), plantedAt: z.number().finite().min(0).max(8640000000000000).nullable(), watered: z.boolean() }).strict().refine(p => p.crop === null ? p.plantedAt === null && !p.watered : p.plantedAt !== null, "Inconsistent crop state");
 const saveSchema = z.object({ version: z.literal(1), data: z.object({ coins: count, seeds: items, harvest: items, plots: z.array(plotSchema).min(PLOTS.length).max(FARM_PLOTS.length), progression: progressionSchema.optional() }).strict() }).strict().refine(save => {
   const { plots, progression } = save.data;
   if (progression && progression.level !== levelForXp(progression.xp)) return false;

@@ -193,6 +193,17 @@ describe("Phase 4 progression", () => {
     expect(() => parseSave(raw.replace('"version":1', '"version":2'))).toThrow();
     expect(() => parseSave(JSON.stringify({ version: 1, data: { ...oldData, progression: { ...initialGame().progression, xp: 50, level: 1 } } }))).toThrow();
   });
+  it("keeps v1 saves written before Strawberry readable with wheat preserved", () => {
+    const legacy = initialGame();
+    const { progression: _, ...oldData } = legacy;
+    const { strawberry: _s, ...oldHarvest } = { ...oldData.harvest, wheat: 7 };
+    const { strawberry: _t, ...oldSeeds } = oldData.seeds;
+    const raw = JSON.stringify({ version: 1, data: { ...oldData, harvest: oldHarvest, seeds: oldSeeds, plots: oldData.plots.map(({ zone: _zone, ...plot }) => plot) } });
+    const migrated = parseSave(raw);
+    expect(migrated.harvest.wheat).toBe(7);
+    expect(migrated.harvest.strawberry).toBe(0);
+    expect(migrated.seeds.strawberry).toBe(0);
+  });
   it("rejects quest rewards that overflow coin storage atomically", () => {
     const progress = initialGame();
     const data: GameData = { ...progress, coins: Number.MAX_SAFE_INTEGER, seeds: { ...progress.seeds, carrot: 3 } };

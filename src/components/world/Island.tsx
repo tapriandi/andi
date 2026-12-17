@@ -30,6 +30,12 @@ function Building({ barn = false }: { barn?: boolean }) {
     {!barn && <><Box position={[-0.8, 2.85, -0.5]} size={[0.4, 1.3, 0.45]} color="#c7b58e" /><Box position={[0, 0.15, 1.8]} size={[1.3, 0.3, 0.65]} color="#b5a17a" /></>}
   </group>;
 }
+function StrawberryFruit({ position }: { position: [number, number, number] }) {
+  return <group position={position}>
+    <mesh rotation={[Math.PI, 0, 0]} castShadow><coneGeometry args={[0.16, 0.28, 7]} /><meshStandardMaterial color={CROPS.strawberry.color} flatShading /></mesh>
+    <mesh position={[0, 0.15, 0]} scale={[1, 0.25, 1]}><octahedronGeometry args={[0.12]} /><meshStandardMaterial color="#4f7f3c" flatShading /></mesh>
+  </group>;
+}
 function Plants({ plot, progress }: { plot: Plot; progress: number }) {
   if (!plot.crop) return null;
   const crop = plot.crop;
@@ -38,7 +44,9 @@ function Plants({ plot, progress }: { plot: Plot; progress: number }) {
     <mesh position={[0, 0.35, 0]} castShadow><cylinderGeometry args={[0.04, 0.06, 0.7, 5]} /><meshStandardMaterial color="#5a8547" /></mesh>
     <mesh position={[0.12, 0.35, 0]} rotation={[0, 0, -0.65]}><sphereGeometry args={[0.2, 5, 3]} /><meshStandardMaterial color="#769e4b" flatShading /></mesh>
     <mesh position={[-0.1, 0.5, 0]} scale={[1, 0.4, 0.6]}><sphereGeometry args={[0.25, 5, 3]} /><meshStandardMaterial color="#5c8a40" flatShading /></mesh>
-    {progress > 0.35 && <mesh position={[0, crop === "pumpkin" || crop === "carrot" ? 0.17 : 0.72, 0]} scale={crop === "wheat" || crop === "corn" ? [0.6, 1.6, 0.6] : [1, 0.9, 1]} castShadow><sphereGeometry args={[crop === "pumpkin" ? 0.31 : 0.19, 7, 5]} /><meshStandardMaterial color={CROPS[crop].color} flatShading /></mesh>}
+    {progress > 0.35 && (crop === "strawberry"
+      ? <><StrawberryFruit position={[-0.16, 0.55, 0]} /><StrawberryFruit position={[0.14, 0.62, 0.08]} /><StrawberryFruit position={[0.02, 0.5, -0.16]} /></>
+      : <mesh position={[0, crop === "pumpkin" || crop === "carrot" ? 0.17 : 0.72, 0]} scale={crop === "wheat" || crop === "corn" ? [0.6, 1.6, 0.6] : [1, 0.9, 1]} castShadow><sphereGeometry args={[crop === "pumpkin" ? 0.31 : 0.19, 7, 5]} /><meshStandardMaterial color={CROPS[crop].color} flatShading /></mesh>)}
   </group>))}</group>;
 }
 export function FarmPlot({ plot, now }: { plot: Plot; now: number }) {
